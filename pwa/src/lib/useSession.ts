@@ -8,6 +8,9 @@ import { getSupabase } from "./supabaseClient";
 
 export type SessionState = { status: "loading" } | { status: "signedOut"; error?: string } | { status: "signedIn"; session: Session };
 
+export const startupTimeoutMs = 8000;
+const slowMessage = "Supabase took too long to answer. Check your connection and try again.";
+
 const signInParams = ["code", "error", "error_code", "error_description"];
 
 function signInErrorFromAddress(): string | undefined {
@@ -31,13 +34,30 @@ export function useSession(): SessionState {
     const addressError = signInErrorFromAddress();
     let active = true;
 
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!active) return;
-      tidyAddress();
-      const kept = data.session ?? (error && !navigator.onLine ? keptSession() : null);
-      if (kept) setState({ status: "signedIn", session: kept });
-      else setState({ status: "signedOut", error: addressError ?? error?.message });
-    });
+    // Renewing an expired sign-in needs the network. On a weak signal that can hang with no answer, so after a few
+    // seconds the app opens with the sign-in kept on the phone (Supabase renews it later) or says what went wrong.
+    const timedOut = new Promise<"timeout">((resolve) => window.setTimeout(() => resolve("timeout"), startupTimeoutMs));
+    Promise.race([supabase.auth.getSession(), timedOut])
+      .then((result) => {
+        if (!active) return;
+        tidyAddress();
+        if (result === "timeout") {
+          const kept = keptSession();
+          setState((current) => current.status !== "loading" ? current
+            : kept ? { status: "signedIn", session: kept } : { status: "signedOut", error: slowMessage });
+          return;
+        }
+        const { data, error } = result;
+        const kept = data.session ?? (error && !navigator.onLine ? keptSession() : null);
+        if (kept) setState({ status: "signedIn", session: kept });
+        else setState({ status: "signedOut", error: addressError ?? error?.message });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const kept = keptSession();
+        setState(kept ? { status: "signedIn", session: kept }
+          : { status: "signedOut", error: error instanceof Error ? error.message : slowMessage });
+      });
 
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
