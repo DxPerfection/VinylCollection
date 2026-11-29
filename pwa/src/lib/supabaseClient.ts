@@ -13,6 +13,8 @@ export function getSupabase(): SupabaseClient {
   if (!client) {
     client = createClient(supabaseUrl, supabasePublishableKey, {
       auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      // No request may hang forever; a stuck one fails after 20 s so the screen can say so
+      global: { fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(20000) }) },
     });
   }
   return client;

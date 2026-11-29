@@ -1,5 +1,5 @@
 // The screens shown before your records: opening, sign-in, someone else's account, and setup problems
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { DiscArt, GithubMark } from "../components/icons";
 
@@ -13,9 +13,21 @@ function Centered({ children }: { children: ReactNode }) {
 }
 
 export function OpeningScreen({ text = "Opening your records…" }: { text?: string }) {
+  // If opening drags on, say so and offer a reload instead of a silent screen
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 10000);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <Centered>
       <p className="muted" role="status">{text}</p>
+      {slow && (
+        <>
+          <p className="muted">This is taking longer than usual. The connection may be slow.</p>
+          <button type="button" onClick={() => window.location.reload()}>Try again</button>
+        </>
+      )}
     </Centered>
   );
 }
