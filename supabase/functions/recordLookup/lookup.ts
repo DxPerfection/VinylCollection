@@ -88,7 +88,7 @@ export function toDiscogsHit(item: any): DiscogsHit {
 }
 
 export async function searchDiscogs(fetcher: FetchLike, token: string, query: string): Promise<DiscogsHit[]> {
-  const url = `https://api.discogs.com/database/search?${new URLSearchParams({ q: query, type: "release", per_page: "10" })}`;
+  const url = `https://api.discogs.com/database/search?${new URLSearchParams({ q: query, type: "release", format: "Vinyl", per_page: "10" })}`;
   const data = await getJson(fetcher, url, { headers: { "User-Agent": userAgent, Authorization: `Discogs token=${token}` } });
   return (data?.results ?? []).slice(0, 10).map(toDiscogsHit);
 }
