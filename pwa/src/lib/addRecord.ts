@@ -40,6 +40,15 @@ export function isDuplicate(artist: string, album: string, rows: { Artist: strin
   return rows.some((row) => nameKey(row.Artist) === nameKey(artist) && nameKey(row.AlbumName) === nameKey(album));
 }
 
+// Want list rows that are the same record: same Discogs release, or same artist and title
+// (case and spacing ignored, so "Pink  Floyd " matches "pink floyd")
+const looseKey = (value: unknown) => nameKey(value).replace(/\s+/g, " ");
+export function matchingWants<T extends { DiscogsID?: number | null; Artist: string | null; AlbumName: string | null }>(
+  record: { DiscogsID?: number | null; Artist: string | null; AlbumName: string | null }, wants: T[]): T[] {
+  return wants.filter((want) => (record.DiscogsID && want.DiscogsID && Number(record.DiscogsID) === Number(want.DiscogsID))
+    || (looseKey(want.Artist) === looseKey(record.Artist) && looseKey(want.AlbumName) === looseKey(record.AlbumName)));
+}
+
 // Record IDs are Unix seconds, as in the Streamlit app; step past any already taken
 export function newRecordId(records: VinylRecord[], now: number = Date.now()): number {
   const taken = new Set(records.map((record) => Number(record.ID)));

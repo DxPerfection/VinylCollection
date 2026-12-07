@@ -61,10 +61,10 @@ export function AddScreen({ data, actions, onClose }: AddScreenProps) {
         </div>
       </div>
       {byHand && (
-        <AddSheet hit={null} records={data.records} onAdd={actions.addRecord} onClose={() => setByHand(false)} />
+        <AddSheet hit={null} records={data.records} onAdd={(row) => actions.addRecord(row, data.wants)} onClose={() => setByHand(false)} />
       )}
       {adding && (
-        <AddSheet hit={adding} records={data.records} onAdd={actions.addRecord} onClose={() => setAdding(null)} />
+        <AddSheet hit={adding} records={data.records} onAdd={(row) => actions.addRecord(row, data.wants)} onClose={() => setAdding(null)} />
       )}
     </div>
   );

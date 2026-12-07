@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canonicalGenre, editsFrom, isDuplicate, knownGenres, newInventoryRow, newRecordId, newWantRow, recordInfo } from "../src/lib/addRecord";
+import { matchingWants, canonicalGenre, editsFrom, isDuplicate, knownGenres, newInventoryRow, newRecordId, newWantRow, recordInfo } from "../src/lib/addRecord";
 import type { ReleaseDetails } from "../src/lib/lookup";
 import { sampleRecord, sampleRecords } from "./sampleData";
 
@@ -59,5 +59,18 @@ describe("new rows", () => {
       label: "EMI", catalogNumber: "", format: "", country: "" }, ["Pop"])).toEqual({
       Artist: "Duran Duran", AlbumName: "Rio", Year: "1982", Genre: "Pop", CoverURL: null, DiscogsID: 7,
     });
+  });
+});
+
+describe("matchingWants", () => {
+  const wants = [
+    { id: 1, Artist: "Pink  Floyd ", AlbumName: "the wall", DiscogsID: null },
+    { id: 2, Artist: "Other", AlbumName: "Thing", DiscogsID: 42 },
+    { id: 3, Artist: "Someone", AlbumName: "Else", DiscogsID: null },
+  ];
+  it("matches by artist and title ignoring case and spacing, or by Discogs release", () => {
+    expect(matchingWants({ Artist: "Pink Floyd", AlbumName: "The Wall", DiscogsID: null }, wants).map((w) => w.id)).toEqual([1]);
+    expect(matchingWants({ Artist: "X", AlbumName: "Y", DiscogsID: 42 }, wants).map((w) => w.id)).toEqual([2]);
+    expect(matchingWants({ Artist: "X", AlbumName: "Y", DiscogsID: null }, wants)).toEqual([]);
   });
 });
