@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 
 import type { ToastMessage } from "../components/toast";
-import { deleteRecord, deleteWant, insertRecord, insertWant, recordInfo, updateRecord } from "./addRecord";
+import { deleteRecord, deleteWant, insertRecord, insertWant, matchingWants, recordInfo, updateRecord } from "./addRecord";
 import type { RecordView } from "./collectionView";
 import type { ReleaseDetails } from "./lookup";
 import { linkPastPlays, needsPlayLink } from "./manage";
@@ -32,7 +32,8 @@ const lastFmNote: Record<QueueOutcome, string> = {
 export interface Actions {
   logPlay: (record: RecordView, part: PlayPart, playedAt: Date) => Promise<boolean>;
   removePlay: (play: PlayRow) => Promise<void>;
-  addRecord: (row: VinylRecord) => Promise<boolean>;
+  // Also takes the record off the want list when it is there
+  addRecord: (row: VinylRecord, wants?: WantRow[]) => Promise<boolean>;
   addWant: (row: Omit<WantRow, "id">) => Promise<boolean>;
   matchRecord: (record: VinylRecord, release: ReleaseDetails) => Promise<boolean>;
   rateRecord: (record: VinylRecord, rating: number | null) => Promise<boolean>;
@@ -143,28 +144,6 @@ export function useActions(updateData: UpdateData, showToast: ShowToast, lastFm?
       showError("Couldn't delete the play", error);
     }
   }, [lastFm, showError, showToast, updatePlays]);
-
-  const addRecord = useCallback(async (row: VinylRecord) => {
-    try {
-      const saved = await insertRecord(getSupabase(), row);
-      updateRecords((records) => [...records, saved]);
-      showToast(`Added ${saved.AlbumName} to your collection`, {
-        undo: async () => {
-          try {
-            await deleteRecord(getSupabase(), Number(saved.ID));
-            updateRecords((records) => records.filter((record) => Number(record.ID) !== Number(saved.ID)));
-            showToast(`Took ${saved.AlbumName} out again`);
-          } catch (error) {
-            showError("Couldn't undo", error);
-          }
-        },
-      });
-      return true;
-    } catch (error) {
-      showError("Couldn't add the record", error);
-      return false;
-    }
-  }, [showError, showToast, updateRecords]);
 
   const addWant = useCallback(async (row: Omit<WantRow, "id">) => {
     try {
@@ -300,6 +279,40 @@ export function useActions(updateData: UpdateData, showToast: ShowToast, lastFm?
     const saved = await insertWant(getSupabase(), row);
     updateWants((wants) => [...wants, saved]);
   }, [updateWants]);
+
+  const addRecord = useCallback(async (row: VinylRecord, wants: WantRow[] = []) => {
+    let saved: VinylRecord;
+    try {
+      saved = await insertRecord(getSupabase(), row);
+      updateRecords((records) => [...records, saved]);
+    } catch (error) {
+      showError("Couldn't add the record", error);
+      return false;
+    }
+    const removed: WantRow[] = [];
+    for (const want of matchingWants(saved, wants)) {
+      try {
+        await deleteWant(getSupabase(), want.id);
+        removed.push(want);
+      } catch (error) {
+        showError(`Added ${saved.AlbumName}, but couldn't take it off the want list`, error);
+      }
+    }
+    if (removed.length) updateWants((list) => list.filter((item) => !removed.some((want) => want.id === item.id)));
+    showToast(removed.length ? `Added ${saved.AlbumName} and removed it from your want list` : `Added ${saved.AlbumName} to your collection`, {
+      undo: async () => {
+        try {
+          await deleteRecord(getSupabase(), Number(saved.ID));
+          updateRecords((records) => records.filter((record) => Number(record.ID) !== Number(saved.ID)));
+          for (const want of removed) await putWantBack(want);
+          showToast(`Took ${saved.AlbumName} out again`);
+        } catch (error) {
+          showError("Couldn't undo", error);
+        }
+      },
+    });
+    return true;
+  }, [putWantBack, showError, showToast, updateRecords, updateWants]);
 
   const removeWant = useCallback(async (want: WantRow) => {
     try {
