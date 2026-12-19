@@ -1,4 +1,5 @@
 // Adding a record: search Discogs as you type, then Add (check the details first) or Want
+import { useBackToClose } from "../lib/useBackToClose";
 import { useMemo, useState } from "react";
 
 import { AddSheet } from "../components/addSheet";
@@ -17,6 +18,7 @@ interface AddScreenProps {
 }
 
 export function AddScreen({ data, actions, onClose }: AddScreenProps) {
+  useBackToClose(onClose);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState<DiscogsHit | null>(null);
   const [byHand, setByHand] = useState(false);

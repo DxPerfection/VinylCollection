@@ -1,4 +1,5 @@
 // "2026 in vinyl": a full page looking back at one year of listening
+import { useBackToClose } from "../lib/useBackToClose";
 import { useMemo, useState } from "react";
 
 import { CloseIcon } from "../components/icons";
@@ -10,6 +11,7 @@ import { ColumnChart, StatTile } from "./statsScreen";
 const shelfPreview = 12;
 
 export function YearReviewScreen({ data, onClose, startYear }: { data: CollectionData; onClose: () => void; startYear?: number }) {
+  useBackToClose(onClose);
   const facts = useMemo(() => playFacts(data.records, data.plays), [data]);
   const years = useMemo(() => reviewYears(facts), [facts]);
   const [year, setYear] = useState<number>(startYear && years.includes(startYear) ? startYear : years[0] ?? new Date().getFullYear());
