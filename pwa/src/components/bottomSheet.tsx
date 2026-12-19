@@ -1,10 +1,12 @@
-// A panel that slides up from the bottom. Tapping outside it, or pressing Escape, closes it.
+// A panel that slides up from the bottom. Tapping outside it, pressing Escape or the phone's Back closes it.
 import { type ReactNode, useEffect, useRef } from "react";
+import { useBackToClose } from "../lib/useBackToClose";
 
 export function BottomSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  useBackToClose(onClose);
 
   useEffect(() => {
     panelRef.current?.focus();
